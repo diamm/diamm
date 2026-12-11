@@ -425,7 +425,7 @@ LOGGING = {
             "class": "django.utils.log.AdminEmailHandler",
         },
         "console": {
-            "level": "DEBUG",
+            "level": "WARNING",
             "class": "logging.StreamHandler",
             "formatter": "verbose",
         },
@@ -438,7 +438,7 @@ LOGGING = {
         },
         "diamm": {
             "handlers": ["console"],
-            "level": "DEBUG",
+            "level": "WARNING",
         },
         # "django.db.backends": {
         #     "level": "DEBUG",
