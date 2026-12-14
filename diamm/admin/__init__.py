@@ -48,7 +48,6 @@ from diamm.admin.data.source_to_source_relationship import (
 from diamm.admin.data.source_to_source_relationship_type import (
     SourceToSourceRelationshipTypeAdmin,
 )
-from diamm.admin.data.source_url import SourceURLAdmin
 from diamm.admin.data.text import TextAdmin
 from diamm.admin.data.voice import VoiceAdmin
 from diamm.admin.data.voice_type import VoiceTypeAdmin
