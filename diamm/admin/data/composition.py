@@ -1,10 +1,14 @@
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models.query import Prefetch
-from django.shortcuts import render
-from django.urls import reverse
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.urls import path, reverse
+from reversion import create_revision, set_user
 from reversion.admin import VersionAdmin
 
 from diamm.admin.forms.assign_genre import AssignGenreForm
@@ -36,15 +40,6 @@ class ComposerInline(admin.TabularInline):
     raw_id_fields = ("composer",)
 
 
-class ItemInline(admin.StackedInline):
-    model = Item
-    extra = 0
-    raw_id_fields = ("source", "pages")
-    classes = ["collapse"]
-    exclude = ("bibliography_json",)
-    show_change_link = True
-
-
 class NoteInline(admin.TabularInline):
     model = CompositionNote
     extra = 0
@@ -74,6 +69,36 @@ class CompositionForm(forms.ModelForm):
         }
 
 
+class LinkedItemFormSet(forms.BaseModelFormSet):
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        form.fields["id"].queryset = self.get_queryset()
+
+
+LINKED_ITEMS_PER_PAGE = 50
+LinkedItemEditor = forms.modelformset_factory(
+    Item,
+    formset=LinkedItemFormSet,
+    fields=(
+        "fragment",
+        "completeness",
+        "item_title",
+        "folio_start",
+        "folio_end",
+        "source_order",
+    ),
+    widgets={
+        field: forms.TextInput(attrs={"size": 10})
+        for field in ("item_title", "folio_start", "folio_end")
+    },
+    extra=0,
+    edit_only=True,
+    max_num=LINKED_ITEMS_PER_PAGE,
+    absolute_max=LINKED_ITEMS_PER_PAGE,
+    validate_max=True,
+)
+
+
 @admin.register(Composition)
 class CompositionAdmin(VersionAdmin):
     form = CompositionForm
@@ -88,12 +113,70 @@ class CompositionAdmin(VersionAdmin):
         URLInline,
         CycleInline,
         BibliographyInline,
-        ItemInline,
     )
     list_filter = ("anonymous", "genres")
     list_editable = ("title",)
     actions = ["merge_compositions_action", "assign_genre_action"]
     readonly_fields = ("created", "updated")
+
+    def get_urls(self):
+        return [
+            path(
+                "<int:pk>/items/",
+                self.admin_site.admin_view(self.linked_items_view),
+                name="composition-items",
+            ),
+        ] + super().get_urls()
+
+    def linked_items_view(self, request, pk):
+        composition = (
+            self.get_queryset(request).prefetch_related(None).filter(pk=pk).first()
+        )
+        if composition is None:
+            raise Http404
+        item_admin = self.admin_site.get_model_admin(Item)
+        if not self.has_change_permission(
+            request, composition
+        ) or not item_admin.has_change_permission(request):
+            raise PermissionDenied
+
+        queryset = composition.sources.select_related("source__archive").order_by(
+            "source__archive__siglum", "source__shelfmark", "source_id", "pk"
+        )
+        paginator = Paginator(queryset, LINKED_ITEMS_PER_PAGE)
+        page = paginator.get_page(request.GET.get("page"))
+        page_ids = list(page.object_list.values_list("pk", flat=True))
+        page_queryset = queryset.filter(pk__in=page_ids)
+        formset = LinkedItemEditor(
+            request.POST if request.method == "POST" else None,
+            queryset=page_queryset,
+            prefix="items",
+        )
+
+        if request.method == "POST" and formset.is_valid():
+            with create_revision():
+                set_user(request.user)
+                formset.save()
+                for item, changed_fields in formset.changed_objects:
+                    item_admin.log_change(
+                        request, item, [{"changed": {"fields": changed_fields}}]
+                    )
+            messages.success(request, "The linked items were saved.")
+            url = reverse("admin:composition-items", args=(composition.pk,))
+            return redirect(f"{url}?page={page.number}" if page.number > 1 else url)
+
+        return render(
+            request,
+            "admin/diamm_data/composition/items.html",
+            {
+                **self.admin_site.each_context(request),
+                "formset": formset,
+                "instance": composition,
+                "opts": self.model._meta,
+                "page_obj": page,
+                "title": f"Edit linked items: {composition}",
+            },
+        )
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)

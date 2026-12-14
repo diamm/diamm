@@ -3,7 +3,7 @@ from django.db import models
 from django.forms import TextInput
 from reversion.admin import VersionAdmin
 
-from diamm.admin.filters.input_filter import InputFilter
+from diamm.admin.filters.input_filter import SourceKeyFilter
 from diamm.models.data.image import Image
 from diamm.models.data.page import Page
 
@@ -17,16 +17,6 @@ class ImageInline(admin.StackedInline):
         models.CharField: {"widget": TextInput(attrs={"size": "80"})},
         models.URLField: {"widget": TextInput(attrs={"size": "160"})},
     }
-
-
-class SourceKeyFilter(InputFilter):
-    parameter_name = "source"
-    title = "Source Key"
-
-    def queryset(self, request, queryset):
-        if self.value():
-            return queryset.filter(source__id__exact=self.value())
-        return queryset
 
 
 @admin.register(Page)

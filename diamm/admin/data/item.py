@@ -6,7 +6,7 @@ from django.template.defaultfilters import truncatewords
 from django.utils.translation import gettext_lazy as _
 from reversion.admin import VersionAdmin
 
-from diamm.admin.filters.input_filter import InputFilter
+from diamm.admin.filters.input_filter import InputFilter, SourceKeyFilter
 from diamm.admin.helpers.html import html_join
 from diamm.models import Voice
 from diamm.models.data.external_page import ExternalPage
@@ -89,16 +89,6 @@ class AttachedToPagesListFilter(admin.SimpleListFilter):
             return queryset.filter(pages__isnull=False)
         elif val == "False":
             return queryset.filter(pages__isnull=True)
-        return queryset
-
-
-class SourceKeyFilter(InputFilter):
-    parameter_name = "source"
-    title = "Source Key"
-
-    def queryset(self, request, queryset):
-        if self.value():
-            return queryset.filter(source__id__exact=self.value())
         return queryset
 
 

@@ -1,0 +1,79 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">
+    <link rel="stylesheet" href="{% static 'admin/css/composition-items.css' %}">
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+    &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+    &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+    &rsaquo; <a href="{% url opts|admin_urlname:'change' instance.pk|admin_urlquote %}">{{ instance|truncatewords:'18' }}</a>
+    &rsaquo; Linked items
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    {% if perms.diamm_data.add_item %}
+        <ul class="object-tools">
+            <li><a class="addlink" href="{% url 'admin:diamm_data_item_add' %}?composition={{ instance.pk }}">Add linked item</a></li>
+        </ul>
+    {% endif %}
+    {% if page_obj.paginator.count %}
+        <p>Save edits on this page before moving to another. Follow an item's ID for its full edit page.</p>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {{ formset.management_form }}
+            {{ formset.non_form_errors }}
+            <div class="results composition-items-results" role="region" aria-label="{% translate 'Linked items table' %}" tabindex="0">
+                <table id="result_list">
+                    <thead>
+                        <tr>
+                            <th scope="col">ID</th>
+                            <th scope="col">Source</th>
+                            {% for field in formset.empty_form.visible_fields %}
+                                <th scope="col">{{ field.label }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for form in formset %}
+                            <tr>
+                                <td>
+                                    {% for field in form.hidden_fields %}{{ field.errors }}{{ field }}{% endfor %}
+                                    {% if form.instance.pk %}
+                                        <a href="{% url 'admin:diamm_data_item_change' form.instance.pk %}">{{ form.instance.pk }}</a>
+                                    {% endif %}
+                                    {{ form.non_field_errors }}
+                                </td>
+                                <td>{% if form.instance.pk %}{{ form.instance.source.display_name }}{% endif %}</td>
+                                {% for field in form.visible_fields %}
+                                    <td>{{ field.errors }}{{ field }}</td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="submit-row">
+                <input type="submit" value="{% translate 'Save' %}" class="default">
+            </div>
+        </form>
+        {% if page_obj.has_other_pages %}
+            <p class="paginator">
+                {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+                — {{ page_obj.paginator.count }} linked items
+            </p>
+        {% endif %}
+    {% else %}
+        <p>This composition has no linked items.</p>
+    {% endif %}
+</div>
+{% endblock %}
