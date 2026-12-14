@@ -30,7 +30,8 @@ dependencies = [
     "markupsafe (>=3.0.1,<4.0.0)",
     "werkzeug (>=3.0.3,<4.0.0)",
     "psycopg[pool] (>=3.2.6,<4.0.0)",
-    "sentry-sdk[django]>=2.41.0",
+    # Deployment settings still use the 2.x send_default_pii option.
+    "sentry-sdk[django]>=2.41.0,<3",
     "djangorestframework-stubs>=3.16.4",
     "pysolr>=3.11.0",
     "pyreqwest>=0.12.0",
